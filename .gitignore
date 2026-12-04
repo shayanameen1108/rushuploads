@@ -57,6 +57,7 @@ playwright/.cache
 .worktrees
 .void-wrangler.jsonc
 .void
+.cloudflare
 
 # Claude Code skill mirrors (canonical skills live in .agents/skills)
 .claude
