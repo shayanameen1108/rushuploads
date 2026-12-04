@@ -4,64 +4,64 @@ TanStack Start on Cloudflare Workers, with Tailwind CSS v4 and shadcn/ui (Base U
 
 ## Prerequisites
 
-- Node 24 (`.node-version`) — installed by `setup-vp` in CI, or any version manager locally
-- `pnpm` 12 — via the `packageManager` field / Corepack
+- Node `26.14.0` (`.node-version`) — installed by `setup-vp` in CI, or any version manager locally
+- `pnpm` 12 — managed via `devEngines.packageManager`
 - `vp` (Vite+) — see https://viteplus.dev
 
 ## Setup
 
 ```sh
-pnpm install
+vp install
 ```
 
-`postinstall` runs `void prepare`, which generates `.void/` types and the gitignored `.void-wrangler.jsonc` (re-materialized by `scripts/ensure-void-wrangler.mjs` for local D1 and Vitest).
+`postinstall` runs `void prepare` (generating `.void/` types) and `prepare` runs `vp config` (configuring `.vite-hooks/pre-commit`).
 
 ## Scripts
 
 ```sh
-vp dev             # Vite + Workers runtime on http://localhost:3000
-vp build           # production client + worker
-vp preview         # preview the production build locally
-vp check           # format + lint + typecheck (what CI runs first)
-vp test run        # unit tests
-pnpm run db:migrate:local   # apply D1 migrations to the local DB
-pnpm run deploy    # void deploy to Cloudflare
+vp run ready              # canonical CI gate: vp check, check:tokens, vp test run, vp build
+vp dev                    # Vite + Workers runtime on http://localhost:3000
+vp build                  # production client + worker
+vp preview                # preview the production build locally
+vp check                  # format + lint + typecheck
+vp test run               # unit tests
+vp run db:migrate:local   # apply D1 migrations locally via void db migrate
+vp run deploy:staging     # void deploy (WORKER_TARGET=staging) to Cloudflare
+vp run deploy:production  # void deploy (WORKER_TARGET=production) to Cloudflare
 ```
 
 ## Cloudflare
 
-Bindings live in `void.config.ts` (`cloudflare:`), typed env in `env.ts`, Worker vars in `void.config.ts` `vars:` and secrets via `void secret put`.
+Bindings and per-environment targets (`local`, `staging`, `production` via `WORKER_TARGET`) live in [`cloudflare-environments.ts`](cloudflare-environments.ts) and [`void.config.ts`](void.config.ts). Typed server secrets live in [`env.ts`](env.ts) (`void secret put`).
 
-| Binding      | Resource                          |
-| ------------ | --------------------------------- |
-| `DB`         | D1 (`rushuploads`)                |
-| `R2`         | R2 bucket (`rushuploads`)         |
-| `AI`         | Workers AI                        |
-| `ASSETS`     | Workers Assets (Vite injects dir) |
-| `SEND_EMAIL` | Email Routing send binding        |
-| `ANALYTICS`  | Analytics Engine dataset          |
-| `APP_NAME`   | Worker var                        |
+| Binding       | Resource                                        |
+| ------------- | ----------------------------------------------- |
+| `DB`          | D1 (`rushuploads` / `-staging`)                 |
+| `R2`          | R2 bucket (`rushuploads` / `-staging`)          |
+| `ASSETS`      | Workers Assets (Vite injects dir)               |
+| `APP_NAME`    | Worker var (`rushuploads`)                      |
+| `ENVIRONMENT` | Worker var (`local` / `staging` / `production`) |
 
-Cron lives in `crons/system.ts` (hourly placeholder). Void only deploys queue bindings derived from source (`void/queues` or `env.QUEUE_*`), so no queue exists yet — add one with its consumer when the product needs it. The inbound-email handler from the original scaffold was a stub; `SEND_EMAIL` stays bound until then.
-
-D1 has no `database_id` yet — the first deploy provisions it, then record the id in `void.config.ts`.
+Production D1 `rushuploads` is provisioned with `database_id` `6bad79b5-7868-487c-9ad6-62e297c7e4c5` in [`void.lock.json`](void.lock.json). Apply and inspect D1 migrations with Void:
 
 ```sh
-pnpm exec wrangler d1 migrations create DB <name> -c .void-wrangler.jsonc
-pnpm run db:migrate:local
-pnpm run deploy
+vp run db:migrate:local
+vp exec void db status
+vp run deploy:staging
 ```
+
+See [`docs/operations.md`](docs/operations.md) for Cloudflare inventory, staging-to-production CI deploys, weekly GPG-encrypted D1 backups and restore, Time Travel recovery, and accepted risks.
 
 ## UI
 
 shadcn/ui is initialized as **base-nova** (Base UI, not Radix). Paths in `components.json` match this Start app (`src/styles.css`, `@/components`). Use the locally installed CLI:
 
 ```sh
-pnpm exec shadcn add card
+vp exec shadcn add card
 ```
 
 Add TanStack Query, Form, and Table when a route needs them:
 
 ```sh
-pnpm add @tanstack/react-query @tanstack/react-form @tanstack/react-table
+vp add @tanstack/react-query @tanstack/react-form @tanstack/react-table
 ```
