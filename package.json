@@ -7,11 +7,12 @@
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "deploy": "void deploy --platform cloudflare",
+    "deploy": "WORKER_TARGET=production void deploy --platform cloudflare",
+    "deploy:staging": "WORKER_TARGET=staging void deploy --platform cloudflare",
+    "deploy:production": "WORKER_TARGET=production void deploy --platform cloudflare",
     "prepare": "vp config",
     "postinstall": "void prepare",
-    "db:migrate:local": "node scripts/ensure-void-wrangler.mjs && wrangler d1 migrations apply DB --local -c .void-wrangler.jsonc --persist-to .void",
-    "test:tooling": "node --test scripts/ensure-void-wrangler.test.mjs"
+    "db:migrate:local": "void db migrate"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
@@ -21,12 +22,10 @@
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:",
-    "tw-animate-css": "catalog:"
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",
-    "@tanstack/react-router-devtools": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
@@ -36,8 +35,7 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "void": "catalog:",
-    "wrangler": "catalog:"
+    "void": "catalog:"
   },
   "devEngines": {
     "packageManager": {
