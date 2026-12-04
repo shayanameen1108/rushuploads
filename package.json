@@ -4,12 +4,10 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
+    "ready": "vp check && vp run check:tokens && vp test run && vp build",
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "deploy": "WORKER_TARGET=production void deploy --platform cloudflare",
-    "deploy:staging": "WORKER_TARGET=staging void deploy --platform cloudflare",
-    "deploy:production": "WORKER_TARGET=production void deploy --platform cloudflare",
     "prepare": "vp config",
     "postinstall": "void prepare",
     "db:migrate:local": "void db migrate"
