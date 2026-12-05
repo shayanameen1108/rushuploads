@@ -31,4 +31,7 @@ catalog:
   vite-plus: 1.9.0
   void: 1.13.0
 overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  cross-spawn@7.0.6: 7.1.2
+  ws@8.21.0: 8.23.1
   vite@*: "catalog:"
