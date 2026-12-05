@@ -34,6 +34,8 @@ jobs:
     # Only from main, and only once every check above has passed.
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: check
+    outputs:
+      deployed: ${{ steps.deploy.outcome == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -45,7 +47,6 @@ jobs:
     steps:
       # Guard against an older push whose checks finished late overwriting a newer deploy.
       - id: tip
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,18 +54,19 @@ jobs:
           if [ "$tip" = "$GITHUB_SHA" ]; then
             echo "current=true" >>"$GITHUB_OUTPUT"
           else
-            echo "::notice::Not deploying staging: $GITHUB_SHA is no longer the tip of main ($tip is), so the newer push's run deploys it."
+            echo "::notice::Not deploying staging: $GITHUB_SHA is no longer the tip of main ($tip is), and cannot be deployed."
             echo "current=false" >>"$GITHUB_OUTPUT"
           fi
-      - if: steps.tip.outputs.current != 'false'
+      - if: steps.tip.outputs.current == 'true'
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - if: steps.tip.outputs.current != 'false'
+      - if: steps.tip.outputs.current == 'true'
         uses: voidzero-dev/setup-vp@v1.22.0
         with:
           cache: true
-      - if: steps.tip.outputs.current != 'false'
+      - id: deploy
+        if: steps.tip.outputs.current == 'true'
         run: vp run deploy:staging
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -74,7 +76,7 @@ jobs:
   deploy-production:
     name: Deploy production
     # The same commit, once staging took it. The production environment waits for a reviewer.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: needs.deploy-staging.outputs.deployed == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: deploy-staging
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -86,7 +88,6 @@ jobs:
     steps:
       # Guard against a delayed approval deploying an older commit over a newer release.
       - id: tip
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -94,18 +95,18 @@ jobs:
           if [ "$tip" = "$GITHUB_SHA" ]; then
             echo "current=true" >>"$GITHUB_OUTPUT"
           else
-            echo "::notice::Not deploying production: $GITHUB_SHA is no longer the tip of main ($tip is), so the newer push's run deploys it."
+            echo "::notice::Not deploying production: $GITHUB_SHA is no longer the tip of main ($tip is), and cannot be deployed."
             echo "current=false" >>"$GITHUB_OUTPUT"
           fi
-      - if: steps.tip.outputs.current != 'false'
+      - if: steps.tip.outputs.current == 'true'
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - if: steps.tip.outputs.current != 'false'
+      - if: steps.tip.outputs.current == 'true'
         uses: voidzero-dev/setup-vp@v1.22.0
         with:
           cache: true
-      - if: steps.tip.outputs.current != 'false'
+      - if: steps.tip.outputs.current == 'true'
         run: vp run deploy:production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
