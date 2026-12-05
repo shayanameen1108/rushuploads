@@ -11,7 +11,7 @@ Stop and ask if a task would break any of these:
 - **Void deploys only**: deploy via `void deploy --platform cloudflare` from CI on `main` (`staging` auto-deploy, then manual-approval `production`). Never switch to Wrangler/Workers Builds, deploy with `--atomic`, hardcode `account_id` in `void.config.ts`, or commit manual `wrangler.jsonc` / `wrangler.toml` files.
 - **Offline verification**: `vp run ready` must run locally and in PR CI without `CLOUDFLARE_API_TOKEN` or live network access.
 - **Exportable data & secrets**: store persistent data in D1 and R2 (production D1 recorded in `void.lock.json` is auto-enrolled in weekly GPG-encrypted backups; v1 R2 has no off-Cloudflare backup — accepted risk in [`docs/operations.md`](docs/operations.md#accepted-risks)). Keep secrets in Worker secrets (`void secret put`) or GitHub Actions secrets, never in code or config.
-- **External state changes**: creating or changing Cloudflare resources, custom domains, GitHub Environments/secrets/variables, or pushing/deploying requires explicit human approval.
+- **External changes**: Get owner approval before pushing branches, opening or merging pull requests, changing GitHub or Cloudflare settings, or triggering live deployments. Also ask before destructive data or migration changes and changes to deployed resource identities.
 
 ## Commands
 
@@ -24,7 +24,6 @@ See [`package.json`](package.json) and [`README.md`](README.md) for all scripts.
 
 ## Stack & references
 
-- **Workspace standard**: [`STANDARDS.md`](../STANDARDS.md).
 - **Void resources, config, env, deploy**: read `node_modules/void/docs/` (`guide/quickstart.md`, `integrations/frameworks/tanstack-start.md`, `guide/env-vars.md`, `guide/deployment.md`, `reference/cli.md`) before changing Void config or deployment. Void owns resources, migrations, and deploy; TanStack Start owns routing, SSR, and server functions.
 - **Vite+, TanStack, shadcn**: follow `node_modules/vite-plus/docs/`. Add UI primitives with `vp exec shadcn add <component>` and keep generated `src/components/ui/` files as written.
 - **Implementation, design, shape, D1 migrations & review**: [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
