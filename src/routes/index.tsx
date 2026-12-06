@@ -1,14 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { env } from "cloudflare:workers";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { readAppGreeting } from "@/lib/runtime";
 
 const getGreeting = createServerFn({ method: "GET" }).handler(() => {
-  return {
-    appName: env.APP_NAME,
-    runtime: navigator.userAgent,
-  };
+  return readAppGreeting();
 });
 
 const ping = createServerFn({ method: "POST" }).handler(() => {

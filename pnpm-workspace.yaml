@@ -1,19 +1,37 @@
 # `vp migrate` writes this so Vite and Vitest resolve to Vite+'s copies.
 # Upgrade with `vp upgrade`, then `vp migrate`.
-catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
-overrides:
-  vite@*: "catalog:"
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: "*"
-# Their install scripts only check the platform binary each already ships.
 allowBuilds:
-  esbuild: false
-  workerd: false
-permissions:
-  "@tanstack/react-start":
-    skills: true
+  esbuild: true
+  lightningcss: true
+  better-sqlite3: false
+  workerd: true
+
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+catalogMode: prefer
+
+catalog:
+  "@base-ui/react": ^1.9.0
+  "@fontsource-variable/geist": ^5.3.0
+  "@tailwindcss/vite": ^4.3.5
+  "@tanstack/react-router": 1.170.46
+  "@tanstack/react-start": 1.170.0
+  "@types/node": ^26.6.11
+  "@types/react": ^19.3.3
+  "@types/react-dom": ^19.3.0
+  "@vitejs/plugin-react": ^6.3.1
+  class-variance-authority: ^0.7.1
+  cn: ^0.5.2
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  shadcn: ^4.23.1
+  tailwindcss: ^4.3.5
+  typescript: ^7.0.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
+  void: 1.13.0
+overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  cross-spawn@7.0.6: 7.1.2
+  ws@8.21.0: 8.23.1
+  vite@*: "catalog:"
