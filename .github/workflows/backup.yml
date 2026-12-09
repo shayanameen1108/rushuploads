@@ -6,6 +6,9 @@ on:
     - cron: "53 1 * * 0"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CF_SEND_TELEMETRY: "false"
   AGE_VERSION: "1.4.0"
@@ -19,6 +22,8 @@ jobs:
       object_key: ${{ steps.backup.outputs.object_key }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Install age v${{ env.AGE_VERSION }} and rclone
         run: |
           sudo apt-get update
@@ -57,10 +62,12 @@ jobs:
     environment: backup-restore-verify
     steps:
       - uses: actions/checkout@v7
-      - name: Install age v${{ env.AGE_VERSION }}, rclone, and sqlite3
+        with:
+          persist-credentials: false
+      - name: Install age v${{ env.AGE_VERSION }}, jq, rclone, and sqlite3
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends curl rclone sqlite3
+          sudo apt-get install -y --no-install-recommends curl jq rclone sqlite3
           curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz" -o /tmp/age.tar.gz
           tar -xzf /tmp/age.tar.gz -C /tmp
           sudo install -m 0755 /tmp/age/age /usr/local/bin/age
@@ -74,3 +81,14 @@ jobs:
           R2_RESTORE_SECRET_ACCESS_KEY: ${{ secrets.R2_RESTORE_SECRET_ACCESS_KEY }}
           R2_OBJECT_KEY: ${{ needs.backup.outputs.object_key }}
         run: bash .github/scripts/verify-d1-restore.sh
+      - name: Ping dead-man's-switch backup heartbeat on verified restore
+        if: success()
+        env:
+          BACKUP_HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+        run: |
+          if [ -z "${BACKUP_HEARTBEAT_URL:-}" ]; then
+            echo "BACKUP_HEARTBEAT_URL not configured; skipping dead-man's-switch heartbeat."
+            exit 0
+          fi
+          curl --silent --show-error --fail --retry 3 --retry-delay 2 \
+            --max-time 15 --request POST "$BACKUP_HEARTBEAT_URL"

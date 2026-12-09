@@ -1,0 +1,10 @@
+{
+  "workerName": "rushuploads",
+  "productionD1Id": "6bad79b5-7868-487c-9ad6-62e297c7e4c5",
+  "productionR2Bucket": "rushuploads",
+  "previewD1Name": "rushuploads-preview",
+  "previewR2Bucket": "rushuploads-preview",
+  "stagingWorkerName": "rushuploads-staging",
+  "stagingD1Name": "rushuploads-staging",
+  "stagingR2Bucket": "rushuploads-staging"
+}

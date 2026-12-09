@@ -1,5 +1,7 @@
 import path from "node:path";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vite-plus";
 
 export default defineConfig(async () => {
@@ -15,10 +17,16 @@ export default defineConfig(async () => {
           bindings: { TEST_MIGRATIONS: migrations },
         },
       }),
+      tanstackStart(),
+      viteReact(),
     ],
     test: {
       exclude: [...configDefaults.exclude, "tests/e2e/**"],
       setupFiles: ["./tests/apply-migrations.ts"],
+      // TanStack Start's server-fn compiler registers function IDs in memory
+      // during Vite transform(); disable Vitest 5's disk module cache so cached
+      // route transforms do not bypass server-fn ID registration on warm runs.
+      fsModuleCache: false,
     },
   };
 });

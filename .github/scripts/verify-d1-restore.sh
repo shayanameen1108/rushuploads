@@ -12,6 +12,7 @@
 # Optional env:
 #   R2_OBJECT_KEY                 Specific object key to verify (default: newest under d1/<worker>/)
 #   D1_BACKUP_PREFIX              R2 key prefix (default: d1/<worker-name>)
+#   MIN_EXPECTED_TABLES           Minimum non-internal SQLite tables expected after restore (default: 1)
 set -euo pipefail
 
 : "${BACKUP_AGE_PRIVATE_KEY:?Set BACKUP_AGE_PRIVATE_KEY}"
@@ -20,9 +21,10 @@ set -euo pipefail
 : "${R2_RESTORE_ACCESS_KEY_ID:?Set R2_RESTORE_ACCESS_KEY_ID}"
 : "${R2_RESTORE_SECRET_ACCESS_KEY:?Set R2_RESTORE_SECRET_ACCESS_KEY}"
 
-worker_name=$(sed -n 's/^export const WORKER_NAME = "\([^"]*\)";/\1/p' cloudflare.config.ts | head -n 1)
-worker_name=${worker_name:-rushuploads}
+resources_file="cloudflare.resources.json"
+worker_name=$(jq -er '.workerName' "$resources_file")
 prefix=${D1_BACKUP_PREFIX:-d1/$worker_name}
+min_tables=${MIN_EXPECTED_TABLES:-1}
 
 work_dir=$(mktemp -d)
 chmod 700 "$work_dir"
@@ -63,16 +65,29 @@ chmod 600 "$work_dir/identity.txt"
 age --decrypt --identity "$work_dir/identity.txt" \
   --output "$work_dir/backup.sql" \
   "$work_dir/backup.sql.age"
-test -s "$work_dir/backup.sql"
 
-sqlite3 "$work_dir/restore.sqlite" <"$work_dir/backup.sql"
+if [ ! -s "$work_dir/backup.sql" ] || ! grep -q '[^[:space:]]' "$work_dir/backup.sql"; then
+  echo "::error::Decrypted SQL backup is empty: ${object_key}" >&2
+  exit 1
+fi
 
-integrity=$(sqlite3 "$work_dir/restore.sqlite" "PRAGMA integrity_check;")
+# Fail immediately on any SQL error instead of continuing with a partial restore.
+{
+  printf '.bail on\n'
+  cat "$work_dir/backup.sql"
+} | sqlite3 -bail "$work_dir/restore.sqlite"
+
+integrity=$(sqlite3 -bail "$work_dir/restore.sqlite" "PRAGMA integrity_check;")
 if [ "$integrity" != "ok" ]; then
   echo "::error::SQLite integrity check failed: $integrity" >&2
   exit 1
 fi
 
-table_count=$(sqlite3 "$work_dir/restore.sqlite" \
+table_count=$(sqlite3 -bail "$work_dir/restore.sqlite" \
   "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';")
+if [ "$table_count" -lt "$min_tables" ]; then
+  echo "::error::Restored SQLite database contains ${table_count} tables (expected at least ${min_tables})" >&2
+  exit 1
+fi
+
 echo "Restore verified: integrity_check=ok, tables=${table_count}"

@@ -3,21 +3,32 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
+import cloudflareResources from "./cloudflare.resources.json" with { type: "json" };
 
 export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
   fmt: {
-    ignorePatterns: [".agents/**", ".cloudflare/**", "db/migrations/**", "**/routeTree.gen.ts"],
+    ignorePatterns: [
+      ".agents/**",
+      ".claude/**",
+      ".cloudflare/**",
+      "db/migrations/**",
+      "**/routeTree.gen.ts",
+    ],
   },
   lint: {
     plugins: ["typescript", "react", "unicorn", "oxc", "import", "vitest", "jsx-a11y"],
+    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     // A correctness finding fails the check; a warning would not.
     categories: {
       correctness: "error",
     },
-    ignorePatterns: [".agents/**", ".cloudflare/**", "**/routeTree.gen.ts"],
+    rules: {
+      "vite-plus/prefer-vite-plus-imports": "error",
+    },
+    ignorePatterns: [".agents/**", ".claude/**", ".cloudflare/**", "**/routeTree.gen.ts"],
     options: {
       typeAware: true,
       typeCheck: true,
@@ -35,6 +46,8 @@ export default defineConfig({
             "CLOUDFLARE_PREVIEW_BUILD",
             "CLOUDFLARE_PREVIEW_D1_ID",
             "CLOUDFLARE_PREVIEW_R2_BUCKET",
+            "CLOUDFLARE_STAGING_D1_ID",
+            "CLOUDFLARE_STAGING_R2_BUCKET",
           ],
           untrackedEnv: ["CF_SEND_TELEMETRY"],
         },
@@ -46,6 +59,8 @@ export default defineConfig({
             "CLOUDFLARE_PREVIEW_BUILD",
             "CLOUDFLARE_PREVIEW_D1_ID",
             "CLOUDFLARE_PREVIEW_R2_BUCKET",
+            "CLOUDFLARE_STAGING_D1_ID",
+            "CLOUDFLARE_STAGING_R2_BUCKET",
           ],
         },
       },
@@ -53,6 +68,12 @@ export default defineConfig({
         command: "CLOUDFLARE_PREVIEW_BUILD=true vp build --mode preview",
         cache: {
           env: ["CLOUDFLARE_PREVIEW_D1_ID", "CLOUDFLARE_PREVIEW_R2_BUCKET"],
+        },
+      },
+      "build:staging": {
+        command: "vp build --mode staging",
+        cache: {
+          env: ["CLOUDFLARE_STAGING_D1_ID", "CLOUDFLARE_STAGING_R2_BUCKET"],
         },
       },
       deploy: {
@@ -64,8 +85,7 @@ export default defineConfig({
         cache: false,
       },
       "db:migrate:local": {
-        command:
-          "pnpm cf d1 migrations apply 6bad79b5-7868-487c-9ad6-62e297c7e4c5 --local --dir ./db/migrations",
+        command: `pnpm cf d1 migrations apply ${cloudflareResources.productionD1Id} --local --dir ./db/migrations`,
         cache: false,
       },
     },

@@ -12,7 +12,7 @@
 #   R2_BACKUP_ACCESS_KEY_ID      Bucket-scoped Object Read & Write access key
 #   R2_BACKUP_SECRET_ACCESS_KEY  Bucket-scoped Object Read & Write secret key
 # Optional env:
-#   D1_DATABASE_ID               Override production D1 UUID (default: read from cloudflare.config.ts)
+#   D1_DATABASE_ID               Override production D1 UUID (default: read from cloudflare.resources.json)
 #   D1_BACKUP_PREFIX             R2 key prefix (default: d1/<worker-name>)
 set -euo pipefail
 
@@ -24,10 +24,9 @@ set -euo pipefail
 : "${R2_BACKUP_ACCESS_KEY_ID:?Set R2_BACKUP_ACCESS_KEY_ID}"
 : "${R2_BACKUP_SECRET_ACCESS_KEY:?Set R2_BACKUP_SECRET_ACCESS_KEY}"
 
-worker_name=$(sed -n 's/^export const WORKER_NAME = "\([^"]*\)";/\1/p' cloudflare.config.ts | head -n 1)
-worker_name=${worker_name:-rushuploads}
-
-database_id=${D1_DATABASE_ID:-$(sed -n 's/^export const PRODUCTION_D1_ID = "\([^"]*\)";/\1/p' cloudflare.config.ts | head -n 1)}
+resources_file="cloudflare.resources.json"
+worker_name=$(jq -er '.workerName' "$resources_file")
+database_id=${D1_DATABASE_ID:-$(jq -er '.productionD1Id' "$resources_file")}
 if [[ ! "$database_id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
   echo "::error::Invalid or missing production D1 UUID: '$database_id'" >&2
   exit 1

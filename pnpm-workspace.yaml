@@ -43,6 +43,9 @@ permissions:
   "@tanstack/react-start":
     skills: true
 
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+
 minimumReleaseAgeExclude:
   - "@cloudflare/build-output-utils@1.0.0"
   - "@cloudflare/config@1.0.0"
