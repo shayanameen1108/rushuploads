@@ -1,12 +1,12 @@
 # rushuploads
 
-TanStack Start on Cloudflare Workers, with Tailwind CSS v4 and shadcn/ui (Base UI). Deploys with Void; Vite+ owns development, build, formatting, linting, typechecking, and unit tests.
+TanStack Start `1.0` on Cloudflare Workers, with Tailwind CSS v4, shadcn/ui (Base UI), and Drizzle ORM (`0.45.4`) on Cloudflare D1 + R2. Configured with typed `cloudflare.config.ts`, built with Vite+ `1.9.0` + `@cloudflare/vite-plugin@2.0.0`, tested offline with `@cloudflare/vitest-plugin@1.11.1`, and deployed with `cf@1.0.0`.
 
 ## Prerequisites
 
-- Node 24 (`.node-version`) — installed by `setup-vp` in CI, or any version manager locally
-- `pnpm` 12 — via the `packageManager` field / Corepack
-- `vp` (Vite+) — see https://viteplus.dev
+- Node `26` LTS (`.node-version`) — installed by `setup-vp` in CI, or any version manager locally
+- `pnpm` 12 — via `packageManager` in `package.json`
+- `vp` (Vite+ `1.9.0`) — see https://viteplus.dev
 
 ## Setup
 
@@ -14,43 +14,54 @@ TanStack Start on Cloudflare Workers, with Tailwind CSS v4 and shadcn/ui (Base U
 pnpm install
 ```
 
-`postinstall` runs `void prepare`, which generates `.void/` types and the gitignored `.void-wrangler.jsonc` (re-materialized by `scripts/ensure-void-wrangler.mjs` for local D1 and Vitest).
+`postinstall` runs `cf workers types`, generating `.cloudflare/types/index.d.ts` (typed `Cloudflare.Env` and `workerd` runtime types) 100% offline with zero Cloudflare tokens required.
 
 ## Scripts
 
 ```sh
-vp dev             # Vite + Workers runtime on http://localhost:3000
-vp build           # production client + worker
-vp preview         # preview the production build locally
-vp check           # format + lint + typecheck (what CI runs first)
-vp test run        # unit tests
-pnpm run db:migrate:local   # apply D1 migrations to the local DB
-pnpm run deploy    # void deploy to Cloudflare
+vp dev                    # Vite + local Workers runtime on http://localhost:3000
+vp run ready              # cf:types + vp check + check:tokens + vp test run + vp build + dry-run deploy
+vp check                  # format + lint + typecheck
+vp run check:tokens       # verify UI tokens and 4px spacing grid
+vp test run               # offline Miniflare tests via @cloudflare/vitest-plugin (loads cloudflare.config.ts)
+vp build                  # production client + Worker Build Output (.cloudflare/output/v1/)
+vp run build:preview      # isolated preview Build Output (CLOUDFLARE_PREVIEW_BUILD=true)
+vp preview                # preview the production build locally on http://localhost:4173
+pnpm run db:generate      # generate Drizzle SQL migrations into db/migrations/
+vp run db:migrate:local   # apply db/migrations/ to local Miniflare D1 (.cloudflare/state)
+vp run deploy             # deploy prebuilt production output via `cf deploy --prebuilt`
+vp run deploy:preview     # deploy prebuilt preview output via `cf previews deploy --prebuilt`
 ```
 
 ## Cloudflare
 
-Bindings live in `void.config.ts` (`cloudflare:`), typed env in `env.ts`, Worker vars in `void.config.ts` `vars:` and secrets via `void secret put`.
+Worker configuration lives in [`cloudflare.config.ts`](./cloudflare.config.ts) using `cf/config`. Secrets are managed per Worker via `cf workers secrets` (local development reads gitignored `.dev.vars` / `.env`).
 
-| Binding      | Resource                          |
-| ------------ | --------------------------------- |
-| `DB`         | D1 (`rushuploads`)                |
-| `R2`         | R2 bucket (`rushuploads`)         |
-| `AI`         | Workers AI                        |
-| `ASSETS`     | Workers Assets (Vite injects dir) |
-| `SEND_EMAIL` | Email Routing send binding        |
-| `ANALYTICS`  | Analytics Engine dataset          |
-| `APP_NAME`   | Worker var                        |
+| Binding    | Production resource                                        | Preview resource                                      |
+| ---------- | ---------------------------------------------------------- | ----------------------------------------------------- |
+| `DB`       | D1 (`rushuploads`, `6bad79b5-7868-487c-9ad6-62e297c7e4c5`) | Dedicated preview D1 (`CLOUDFLARE_PREVIEW_D1_ID`)     |
+| `R2`       | R2 bucket (`rushuploads`)                                  | Dedicated preview R2 (`CLOUDFLARE_PREVIEW_R2_BUCKET`) |
+| `APP_NAME` | Text var (`"rushuploads"`)                                 | Text var (`"rushuploads"`)                            |
+| `APP_ENV`  | Text var (`"production"`, `"test"` under Vitest)           | Text var (`"preview"`)                                |
 
-Cron lives in `crons/system.ts` (hourly placeholder). Void only deploys queue bindings derived from source (`void/queues` or `env.QUEUE_*`), so no queue exists yet — add one with its consumer when the product needs it. The inbound-email handler from the original scaffold was a stub; `SEND_EMAIL` stays bound until then.
-
-D1 has no `database_id` yet — the first deploy provisions it, then record the id in `void.config.ts`.
+### Common `cf` commands
 
 ```sh
-pnpm exec wrangler d1 migrations create DB <name> -c .void-wrangler.jsonc
-pnpm run db:migrate:local
-pnpm run deploy
+# Generate a new Drizzle SQL migration from src/db/schema.ts
+pnpm run db:generate
+
+# Apply migrations locally (stored in .cloudflare/state)
+vp run db:migrate:local
+
+# Manage production Worker secrets (GA per-Worker secrets)
+pnpm cf workers secrets update <SECRET_NAME> --worker rushuploads
+pnpm cf workers secrets list --worker rushuploads
+
+# Inspect prebuilt production bundle without uploading (100% offline)
+vp build && pnpm cf deploy --prebuilt --dry-run
 ```
+
+See [`docs/operations.md`](./docs/operations.md) for CI/CD, PR previews, D1 Time Travel recovery, and weekly `age`-encrypted R2 backups + restore verification.
 
 ## UI
 
